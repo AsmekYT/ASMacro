@@ -74,6 +74,10 @@ pub trait CaptureBackend: Send + Sync {
     fn screens(&self) -> Result<Vec<ScreenInfo>, String>;
     fn capture_screen(&self, idx: usize) -> Result<Frame, String>;
 
+    fn capture_screen_view(&self, idx: usize) -> Result<Frame, String> {
+        self.capture_screen(idx)
+    }
+
     fn capture_region(
         &self,
         x: i32,
@@ -210,6 +214,14 @@ pub struct Capabilities {
 #[tauri::command]
 pub fn platform_capabilities() -> Capabilities {
     active::capabilities()
+}
+
+#[tauri::command]
+pub fn set_hdr_capture(enabled: bool) {
+    #[cfg(windows)]
+    active::set_hdr_capture(enabled);
+    #[cfg(not(windows))]
+    let _ = enabled;
 }
 
 pub fn installer_language() -> Option<String> {

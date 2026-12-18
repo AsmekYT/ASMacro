@@ -169,6 +169,8 @@
     "settings.language.auto": "Automatyczny (system)",
     "settings.uiScale": "Skala interfejsu (%)",
     "settings.uiScale.help": "Skaluje tekst i elementy paneli. 100 = domyślnie.",
+    "settings.hdr": "Przechwytywanie ekranu HDR",
+    "settings.hdr.hint": "Wybieranie obszaru i pozycji pokazuje monitory HDR tak, jak wyglądają na ekranie. Wyłącz, jeśli robienie zrzutu zacznie zwalniać.",
     "settings.execution": "Wykonywanie",
     "settings.blockDelay": "Opóźnienie między blokami (ms)",
     "settings.blockDelay.help": "Podstawowa pauza wstawiana po każdym bloku akcji.",

@@ -1,4 +1,5 @@
 import * as Blockly from 'blockly';
+import { invoke } from '@tauri-apps/api/core';
 import { blockSchemas, legacyCombo } from '../blocks';
 import { invalidateBlockData } from '../interpreter';
 import { openScreenPicker, makePickButtons } from './screenPicker';
@@ -55,19 +56,11 @@ export function renderProperties(
           const screenY = Math.round(imgY + (res.display_y || 0));
 
           if (needsColorPicker) {
-            const offC = document.createElement('canvas');
-            offC.width = 1;
-            offC.height = 1;
-            const offCtx = offC.getContext('2d');
-            if (offCtx) {
-              offCtx.drawImage(img, imgX, imgY, 1, 1, 0, 0, 1, 1);
-              const pixel = offCtx.getImageData(0, 0, 1, 1).data;
-              blockData.hex =
-                '#' +
-                ((1 << 24) + (pixel[0]! << 16) + (pixel[1]! << 8) + pixel[2]!)
-                  .toString(16)
-                  .slice(1)
-                  .toUpperCase();
+            const picked = await pickedColor(img, imgX, imgY, screenX, screenY);
+            if (picked) {
+              blockData.hex = picked.matched;
+              if (picked.seen && picked.seen !== picked.matched) blockData.hexView = picked.seen;
+              else delete blockData.hexView;
             }
             block.data = JSON.stringify(blockData);
             invalidateBlockData(block);
@@ -146,14 +139,17 @@ export function renderProperties(
           openScreenPicker({
             mode: 'rect',
             infoText: t('properties.dragSelectTemplate'),
-            onRect: (rX, rY, rW, rH, _res, img) => {
+            onRect: async (rX, rY, rW, rH, res, img) => {
               if (rW > 5 && rH > 5) {
-                const offC = document.createElement('canvas');
-                offC.width = rW;
-                offC.height = rH;
-                const offCtx = offC.getContext('2d');
-                offCtx?.drawImage(img, rX, rY, rW, rH, 0, 0, rW, rH);
-                const b64 = encodeTemplate(offC);
+                const b64 = await snippedTemplate(
+                  img,
+                  rX,
+                  rY,
+                  rW,
+                  rH,
+                  Math.round(rX + (res?.display_x || 0)),
+                  Math.round(rY + (res?.display_y || 0)),
+                );
                 updateData(b64);
                 preview.src = b64;
               }
@@ -307,11 +303,15 @@ export function renderProperties(
         select.addEventListener('change', e => updateData((e.target as HTMLSelectElement).value));
         group.appendChild(select);
       } else if (field.type === 'color') {
+        const seen = field.name === 'hex' ? blockData.hexView : undefined;
         const inputEl = document.createElement('input');
         inputEl.type = 'color';
         inputEl.className = 'prop-color';
-        inputEl.value = blockData[field.name] || '#FFFFFF';
-        inputEl.addEventListener('input', e => updateData((e.target as HTMLInputElement).value));
+        inputEl.value = seen || blockData[field.name] || '#FFFFFF';
+        inputEl.addEventListener('input', e => {
+          dropHexView(workspace, block.id);
+          updateData((e.target as HTMLInputElement).value);
+        });
         group.appendChild(inputEl);
       } else {
         const inputEl = document.createElement('input');
@@ -327,5 +327,80 @@ export function renderProperties(
 
       container.appendChild(group);
     });
+  }
+}
+
+function cropToCanvas(
+  img: HTMLImageElement,
+  sx: number,
+  sy: number,
+  w: number,
+  h: number,
+): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  c.getContext('2d')?.drawImage(img, sx, sy, w, h, 0, 0, w, h);
+  return c;
+}
+
+async function snippedTemplate(
+  img: HTMLImageElement,
+  rX: number,
+  rY: number,
+  rW: number,
+  rH: number,
+  screenX: number,
+  screenY: number,
+): Promise<string> {
+  try {
+    const raw = await invoke<string>('capture_template', {
+      x: screenX,
+      y: screenY,
+      w: Math.round(rW),
+      h: Math.round(rH),
+    });
+    const loaded = new Image();
+    loaded.src = raw;
+    await loaded.decode();
+    return encodeTemplate(cropToCanvas(loaded, 0, 0, loaded.naturalWidth, loaded.naturalHeight));
+  } catch (e) {
+    console.error('Raw template capture failed, using the picker image', e);
+    return encodeTemplate(cropToCanvas(img, rX, rY, rW, rH));
+  }
+}
+
+function hexFromImage(img: HTMLImageElement, x: number, y: number): string | null {
+  const ctx = cropToCanvas(img, x, y, 1, 1).getContext('2d');
+  if (!ctx) return null;
+  const p = ctx.getImageData(0, 0, 1, 1).data;
+  return (
+    '#' + ((1 << 24) + (p[0]! << 16) + (p[1]! << 8) + p[2]!).toString(16).slice(1).toUpperCase()
+  );
+}
+
+function dropHexView(workspace: Blockly.WorkspaceSvg, blockId: string) {
+  const target = workspace.getBlockById(blockId);
+  if (!target) return;
+  const data = JSON.parse(target.data || '{}');
+  if (data.hexView === undefined) return;
+  delete data.hexView;
+  target.data = JSON.stringify(data);
+}
+
+async function pickedColor(
+  img: HTMLImageElement,
+  imgX: number,
+  imgY: number,
+  screenX: number,
+  screenY: number,
+): Promise<{ matched: string; seen: string | null } | null> {
+  const seen = hexFromImage(img, imgX, imgY);
+  try {
+    const matched = await invoke<string>('get_pixel_color', { x: screenX, y: screenY });
+    return { matched, seen };
+  } catch (e) {
+    console.error('Raw pixel read failed, using the picker image', e);
+    return seen ? { matched: seen, seen: null } : null;
   }
 }

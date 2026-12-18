@@ -19,7 +19,7 @@ use files::*;
 use i18n::tr;
 use input_state::*;
 use ocr::ocr_read_region;
-use platform::{platform_capabilities, set_autoclicker_hotkey, set_macro_hotkeys};
+use platform::{platform_capabilities, set_autoclicker_hotkey, set_hdr_capture, set_macro_hotkeys};
 use programs::*;
 use std::sync::Mutex;
 use tauri::menu::{Menu, MenuItem};
@@ -204,6 +204,8 @@ fn main() {
             set_autoclicker_hotkey,
             set_macro_hotkeys,
             platform_capabilities,
+            set_hdr_capture,
+            capture_template,
             ocr_read_region,
             set_ui_language,
             i18n::user_locales,

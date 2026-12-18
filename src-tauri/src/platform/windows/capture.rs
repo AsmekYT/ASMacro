@@ -1,13 +1,17 @@
 use crate::platform::{CaptureBackend, Frame, Freshness, ScreenInfo};
 use screenshots::Screen;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use windows::core::BOOL;
 use windows::Win32::Devices::Display::{
     DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes, QueryDisplayConfig,
-    DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
-    DISPLAYCONFIG_MODE_INFO, DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_SOURCE_DEVICE_NAME,
+    DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO,
+    DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL, DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
+    DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, DISPLAYCONFIG_DEVICE_INFO_HEADER,
+    DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO, DISPLAYCONFIG_MODE_INFO, DISPLAYCONFIG_PATH_INFO,
+    DISPLAYCONFIG_SDR_WHITE_LEVEL, DISPLAYCONFIG_SOURCE_DEVICE_NAME,
     DISPLAYCONFIG_TARGET_DEVICE_NAME, QDC_ONLY_ACTIVE_PATHS,
 };
 use windows::Win32::Foundation::{ERROR_SUCCESS, LPARAM, RECT, TRUE};
@@ -40,19 +44,22 @@ fn screens_cached() -> Result<Vec<Screen>, String> {
     Ok(screens)
 }
 
+pub const SDR_WHITE_FALLBACK_NITS: f32 = 200.0;
+
 fn wide_to_string(buf: &[u16]) -> String {
     let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
     String::from_utf16_lossy(&buf[..end])
 }
 
-fn friendly_names() -> HashMap<String, String> {
+fn display_config() -> (HashMap<String, String>, HashMap<String, f32>) {
     let mut map = HashMap::new();
+    let mut hdr = HashMap::new();
     unsafe {
         let (mut paths_n, mut modes_n) = (0u32, 0u32);
         if GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut paths_n, &mut modes_n)
             != ERROR_SUCCESS
         {
-            return map;
+            return (map, hdr);
         }
         let mut paths = vec![DISPLAYCONFIG_PATH_INFO::default(); paths_n as usize];
         let mut modes = vec![DISPLAYCONFIG_MODE_INFO::default(); modes_n as usize];
@@ -65,7 +72,7 @@ fn friendly_names() -> HashMap<String, String> {
             None,
         ) != ERROR_SUCCESS
         {
-            return map;
+            return (map, hdr);
         }
         for path in paths.iter().take(paths_n as usize) {
             let mut source = DISPLAYCONFIG_SOURCE_DEVICE_NAME::default();
@@ -85,13 +92,54 @@ fn friendly_names() -> HashMap<String, String> {
                 continue;
             }
             let gdi = wide_to_string(&source.viewGdiDeviceName);
-            let friendly = wide_to_string(&target.monitorFriendlyDeviceName);
-            if !gdi.is_empty() && !friendly.is_empty() {
-                map.insert(gdi, friendly);
+            if gdi.is_empty() {
+                continue;
             }
+            let friendly = wide_to_string(&target.monitorFriendlyDeviceName);
+            if !friendly.is_empty() {
+                map.insert(gdi.clone(), friendly);
+            }
+            let mut color = DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO {
+                header: DISPLAYCONFIG_DEVICE_INFO_HEADER {
+                    r#type: DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO,
+                    size: std::mem::size_of::<DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO>() as u32,
+                    adapterId: path.targetInfo.adapterId,
+                    id: path.targetInfo.id,
+                },
+                ..Default::default()
+            };
+            if DisplayConfigGetDeviceInfo(&mut color.header) != 0 {
+                continue;
+            }
+            let bits = color.Anonymous.value;
+            if bits & 0b01 == 0 || bits & 0b10 == 0 {
+                continue;
+            }
+            let mut white = DISPLAYCONFIG_SDR_WHITE_LEVEL {
+                header: DISPLAYCONFIG_DEVICE_INFO_HEADER {
+                    r#type: DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL,
+                    size: std::mem::size_of::<DISPLAYCONFIG_SDR_WHITE_LEVEL>() as u32,
+                    adapterId: path.targetInfo.adapterId,
+                    id: path.targetInfo.id,
+                },
+                ..Default::default()
+            };
+            let nits = if DisplayConfigGetDeviceInfo(&mut white.header) == 0 {
+                white.SDRWhiteLevel as f32 / 1000.0 * 80.0
+            } else {
+                SDR_WHITE_FALLBACK_NITS
+            };
+            hdr.insert(
+                gdi,
+                if nits >= 1.0 {
+                    nits
+                } else {
+                    SDR_WHITE_FALLBACK_NITS
+                },
+            );
         }
     }
-    map
+    (map, hdr)
 }
 
 unsafe extern "system" fn collect_monitor(
@@ -114,8 +162,7 @@ unsafe extern "system" fn collect_monitor(
     TRUE
 }
 
-fn names_by_rect() -> Vec<(RECT, String)> {
-    let friendly = friendly_names();
+fn monitors() -> Vec<(RECT, String)> {
     let mut found: Vec<(RECT, String)> = Vec::new();
     unsafe {
         let _ = EnumDisplayMonitors(
@@ -126,12 +173,58 @@ fn names_by_rect() -> Vec<(RECT, String)> {
         );
     }
     found
+}
+
+fn names_by_rect() -> Vec<(RECT, String)> {
+    let (friendly, _) = display_config();
+    monitors()
         .into_iter()
         .map(|(rect, gdi)| {
             let name = friendly.get(&gdi).cloned().unwrap_or(gdi);
             (rect, name)
         })
         .collect()
+}
+
+static HDR_CAPTURE: AtomicBool = AtomicBool::new(true);
+
+pub fn set_hdr_capture(enabled: bool) {
+    HDR_CAPTURE.store(enabled, Ordering::Relaxed);
+}
+
+type HdrCache = Mutex<Option<(Instant, Vec<(RECT, f32)>)>>;
+static HDR_CACHE: OnceLock<HdrCache> = OnceLock::new();
+
+fn hdr_monitors() -> Vec<(RECT, f32)> {
+    let cache = HDR_CACHE.get_or_init(|| Mutex::new(None));
+    let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, found)) = guard.as_ref() {
+        if at.elapsed() < Duration::from_secs(2) {
+            return found.clone();
+        }
+    }
+    let (_, hdr) = display_config();
+    let found: Vec<(RECT, f32)> = monitors()
+        .into_iter()
+        .filter_map(|(rect, gdi)| hdr.get(&gdi).map(|nits| (rect, *nits)))
+        .collect();
+    *guard = Some((Instant::now(), found.clone()));
+    found
+}
+
+fn hdr_white_level(x: i32, y: i32, w: u32, h: u32) -> Option<f32> {
+    if !HDR_CAPTURE.load(Ordering::Relaxed) {
+        return None;
+    }
+    hdr_monitors()
+        .into_iter()
+        .find(|(r, _)| {
+            r.left == x
+                && r.top == y
+                && (r.right - r.left) as u32 == w
+                && (r.bottom - r.top) as u32 == h
+        })
+        .map(|(_, nits)| nits)
 }
 
 fn frame_from(img: screenshots::image::RgbaImage) -> Frame {
@@ -181,6 +274,28 @@ impl CaptureBackend for WindowsCapture {
             .ok_or("No screens found")?;
         let img = screen.capture().map_err(|e| e.to_string())?;
         Ok(frame_from(img))
+    }
+
+    fn capture_screen_view(&self, idx: usize) -> Result<Frame, String> {
+        let screens = screens_cached()?;
+        let d = screens
+            .get(idx)
+            .or_else(|| screens.first())
+            .ok_or("No screens found")?
+            .display_info;
+        if let Some(nits) = hdr_white_level(d.x, d.y, d.width, d.height) {
+            let rect = RECT {
+                left: d.x,
+                top: d.y,
+                right: d.x + d.width as i32,
+                bottom: d.y + d.height as i32,
+            };
+            match super::capture_dxgi::capture_monitor(rect, nits) {
+                Ok(frame) => return Ok(frame),
+                Err(e) => eprintln!("HDR capture unavailable, using GDI: {e}"),
+            }
+        }
+        self.capture_screen(idx)
     }
 
     fn capture_region(

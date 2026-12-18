@@ -109,7 +109,7 @@ pub fn take_screenshot(screen_index: Option<usize>) -> Result<ScreenshotResult, 
     let idx = screen_index.unwrap_or(0).min(screens.len() - 1);
     let display = &screens[idx];
     let (dx, dy, dw, dh) = (display.x, display.y, display.w, display.h);
-    let frame = platform::capture().capture_screen(idx)?;
+    let frame = platform::capture().capture_screen_view(idx)?;
     let (iw, ih) = (frame.w, frame.h);
     let image = frame.into_image();
 
@@ -129,6 +129,16 @@ pub fn take_screenshot(screen_index: Option<usize>) -> Result<ScreenshotResult, 
         image_w: iw,
         image_h: ih,
     })
+}
+
+#[tauri::command(async)]
+pub fn capture_template(x: i32, y: i32, w: u32, h: u32) -> Result<String, String> {
+    let (img, _, _, _, _) = capture_region(Region { x, y, w, h })?;
+    let mut buffer = Cursor::new(Vec::new());
+    img.write_to(&mut buffer, ImageFormat::Png)
+        .map_err(|e| e.to_string())?;
+    let b64 = base64::engine::general_purpose::STANDARD.encode(buffer.into_inner());
+    Ok(format!("data:image/png;base64,{b64}"))
 }
 
 fn pixel_rgb_at(x: i32, y: i32) -> Result<[u8; 3], String> {

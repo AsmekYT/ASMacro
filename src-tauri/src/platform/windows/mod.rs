@@ -1,4 +1,5 @@
 mod capture;
+mod capture_dxgi;
 mod hook;
 mod input;
 mod ocr;
@@ -24,6 +25,10 @@ pub fn input_sink() -> Result<&'static Mutex<Box<dyn InputSink>>, String> {
         })
         .as_ref()
         .map_err(Clone::clone)
+}
+
+pub fn set_hdr_capture(enabled: bool) {
+    capture::set_hdr_capture(enabled);
 }
 
 pub fn pointer_locator() -> &'static dyn PointerLocator {

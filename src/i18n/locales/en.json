@@ -169,6 +169,8 @@
     "settings.language.auto": "Auto (system)",
     "settings.uiScale": "UI scale (%)",
     "settings.uiScale.help": "Scales panel text and controls. 100 = default.",
+    "settings.hdr": "HDR screen capture",
+    "settings.hdr.hint": "Area and position pickers show HDR monitors the way they look on screen. Turn off if capturing a screenshot becomes slow.",
     "settings.execution": "Execution",
     "settings.blockDelay": "Delay between blocks (ms)",
     "settings.blockDelay.help": "Base pause inserted after each action block.",

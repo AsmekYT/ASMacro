@@ -22,6 +22,7 @@ export type AppSettings = {
   language: LanguagePref;
   uiScale: number;
   checkUpdatesOnStart: boolean;
+  hdrCapture: boolean;
   humanization: {
     enabled: boolean;
     intensity: HumanizationIntensity;
@@ -48,6 +49,7 @@ export const defaultSettings: AppSettings = {
   language: 'auto',
   uiScale: 100,
   checkUpdatesOnStart: true,
+  hdrCapture: true,
   humanization: {
     enabled: false,
     intensity: 'medium',
@@ -106,6 +108,11 @@ export async function applySettingsToBackend() {
     });
   } catch (e) {
     console.error('Failed to apply execution config', e);
+  }
+  try {
+    await invoke('set_hdr_capture', { enabled: settings.hdrCapture });
+  } catch (e) {
+    console.error('Failed to apply HDR capture setting', e);
   }
 }
 

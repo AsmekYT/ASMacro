@@ -103,6 +103,14 @@ export function renderSettings(container: HTMLElement, ctx: SettingsContext) {
         <span class="dense-label"><b>${t('settings.uiScale')}</b> <span class="help-icon" title="${t('settings.uiScale.help')}">?</span></span>
         <span class="dense-control"><input type="number" id="setUiScale" class="prop-input num" min="50" max="200" step="5" value="${settings.uiScale}"></span>
       </div>
+      <div class="dense-row">
+        <label class="dense-label stacked" for="setHdrCapture">
+          <b>${t('settings.hdr')}</b>
+          <small class="dense-hint">${t('settings.hdr.hint')}</small>
+        </label>
+        <span class="dense-control"><input type="checkbox" class="switch" id="setHdrCapture" ${settings.hdrCapture ? 'checked' : ''}></span>
+      </div>
+    </div>
     </div>
 
     <div class="dense-section">
@@ -238,6 +246,8 @@ export function renderSettings(container: HTMLElement, ctx: SettingsContext) {
     },
     persist,
   );
+
+  bindCheck('setHdrCapture', v => (settings.hdrCapture = v), persist);
 
   bindCheck('setCheckUpdates', v => (settings.checkUpdatesOnStart = v), persist);
   const versionEl = document.getElementById('setAppVersion');
