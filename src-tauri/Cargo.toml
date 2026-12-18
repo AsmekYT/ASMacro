@@ -1,6 +1,6 @@
 [package]
 name = "asmacro"
-version = "1.0.2"
+version = "1.0.4"
 description = "Screen-automation macro editor built on Blockly"
 authors = ["Asmek <asmek.yt@gmail.com>"]
 license = "AGPL-3.0-or-later WITH Commons-Clause"

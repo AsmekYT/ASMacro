@@ -2,6 +2,10 @@ import * as Blockly from 'blockly';
 
 const selectedIds = new Set<string>();
 
+export function selectionSize(): number {
+  return selectedIds.size;
+}
+
 function forEachSelected(workspace: Blockly.WorkspaceSvg, fn: (b: Blockly.BlockSvg) => void) {
   selectedIds.forEach(id => {
     const b = workspace.getBlockById(id) as Blockly.BlockSvg | null;

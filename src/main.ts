@@ -12,6 +12,7 @@ import {
   disable as disableAutostart,
 } from '@tauri-apps/plugin-autostart';
 import { initMultiselect } from './multiselect';
+import { initBlockLayout } from './ui/blockLayout';
 import { vars, type VarConfig } from './variables';
 import { defaultConfig } from './varModel';
 import {
@@ -600,6 +601,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   initMultiselect(workspace, blocklyDiv);
+  initBlockLayout(workspace);
 
   closePropertiesBtn?.addEventListener('click', () => goToEditor(true));
 
