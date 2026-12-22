@@ -29,7 +29,6 @@
     "active": true,
     "createUpdaterArtifacts": true,
     "targets": [
-      "nsis",
       "deb",
       "rpm",
       "appimage"
@@ -51,18 +50,6 @@
       "icons/icon.ico",
       "icons/icon.png"
     ],
-    "windows": {
-      "nsis": {
-        "languages": ["English", "Polish"],
-        "displayLanguageSelector": true,
-        "installerHooks": "installer-hooks.nsh",
-        "installerIcon": "icons/icon.ico",
-        "uninstallerIcon": "icons/icon.ico",
-        "template": "installer.nsi",
-        "headerImage": "installer/header.bmp",
-        "sidebarImage": "installer/sidebar.bmp"
-      }
-    },
     "linux": {
       "deb": {
         "depends": [
