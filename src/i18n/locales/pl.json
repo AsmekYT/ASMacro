@@ -2,9 +2,7 @@
   "language": {
     "code": "pl",
     "name": "Polski",
-    "match": [
-      "pl"
-    ]
+    "match": ["pl"]
   },
   "strings": {
     "dialog.ok": "OK",
@@ -316,6 +314,11 @@
     "field.tolerance150": "Tolerancja (0-150)",
     "field.minConfidence": "Min. pewność (%)",
     "field.minConfidence.tip": "Dopasowanie akceptowane tylko gdy wynik podobieństwa osiąga ten procent.",
+    "field.mergeGap": "Łącz przerwy do (px)",
+    "field.mergeGap.tip": "Fragmenty koloru oddalone o tyle pikseli lub mniej liczą się jako jeden obiekt.",
+    "field.minPixels": "Min. liczba pikseli",
+    "field.minPixels.tip": "Obiekty z mniejszą liczbą pikseli są pomijane, np. szum albo pojedyncze piksele.",
+    "field.maxObjects": "Maks. liczba obiektów",
     "field.searchRegion": "Obszar wyszukiwania",
     "field.searchRegion.tip": "Ogranicza wyszukiwanie do obszaru ekranu. Szybsze i mniej fałszywych trafień. Puste = cały ekran (ekrany).",
     "field.colorHex": "Kolor (hex)",
@@ -400,6 +403,10 @@
     "block.sensor_screen_height": "Wysokość ekranu",
     "block.sensor_found_x": "Ostatnio znalezione X",
     "block.sensor_found_y": "Ostatnio znalezione Y",
+    "block.sensor_find_all_color": "Znajdź wszystkie obiekty w kolorze",
+    "block.sensor_find_all_color.tip": "Robi jeden zrzut obszaru i zwraca wszystkie obiekty w tym kolorze, od największego. Każdy ma x, y, w, h i count (liczba pikseli) we współrzędnych ekranu. Ostatnio znalezione X/Y wskazuje środek największego.",
+    "block.sensor_time_ms": "Czas (ms)",
+    "block.sensor_time_ms.tip": "Milisekundy od uruchomienia programu. Odejmij dwa odczyty, żeby dostać czas, który upłynął.",
     "block.sensor_match_confidence": "Pewność ostatniego dopasowania (%)",
     "block.sensor_region_change": "Zmiana obszaru (%)",
     "block.sensor_screen_text": "Znajdź tekst na ekranie",

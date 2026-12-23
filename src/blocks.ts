@@ -126,6 +126,32 @@ export const blockSchemas: Record<string, FieldSchema[]> = {
       tooltip: 'field.searchRegion.tip2',
     },
   ],
+  sensor_find_all_color: [
+    { name: 'hex', label: 'field.colorHex', type: 'color', default: '#FFFFFF' },
+    { name: 'tolerance', label: 'field.tolerance150', type: 'number', default: 10 },
+    {
+      name: 'region',
+      label: 'field.searchRegion',
+      type: 'region_pick',
+      default: null,
+      tooltip: 'field.searchRegion.tip2',
+    },
+    {
+      name: 'merge_gap',
+      label: 'field.mergeGap',
+      type: 'number',
+      default: 2,
+      tooltip: 'field.mergeGap.tip',
+    },
+    {
+      name: 'min_pixels',
+      label: 'field.minPixels',
+      type: 'number',
+      default: 5,
+      tooltip: 'field.minPixels.tip',
+    },
+    { name: 'max_objects', label: 'field.maxObjects', type: 'number', default: 50 },
+  ],
   logic_pixel_changed: [
     {
       name: 'tolerance',
@@ -476,6 +502,8 @@ const BASE_CUSTOM_BLOCKS = [
   { type: 'sensor_mouse_y', output: 'Number', style: 'system_blocks' },
   { type: 'sensor_screen_width', output: 'Number', style: 'system_blocks' },
   { type: 'sensor_screen_height', output: 'Number', style: 'system_blocks' },
+  { type: 'sensor_find_all_color', output: 'Array', style: 'system_blocks' },
+  { type: 'sensor_time_ms', output: 'Number', style: 'system_blocks' },
   { type: 'sensor_found_x', output: 'Number', style: 'system_blocks' },
   { type: 'sensor_found_y', output: 'Number', style: 'system_blocks' },
   { type: 'sensor_match_confidence', output: 'Number', style: 'system_blocks' },
@@ -861,6 +889,7 @@ export function buildToolbox() {
           },
           { kind: 'block', type: 'logic_region_motion' },
           { kind: 'block', type: 'sensor_region_change' },
+          { kind: 'block', type: 'sensor_find_all_color' },
           { kind: 'block', type: 'sensor_found_x' },
           { kind: 'block', type: 'sensor_found_y' },
           { kind: 'block', type: 'sensor_match_confidence' },
@@ -1122,6 +1151,7 @@ export function buildToolbox() {
         name: t('toolbox.system'),
         colour: '#e67e22',
         contents: [
+          { kind: 'block', type: 'sensor_time_ms' },
           { kind: 'block', type: 'sensor_mouse_x' },
           { kind: 'block', type: 'sensor_mouse_y' },
           { kind: 'block', type: 'sensor_screen_width' },

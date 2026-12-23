@@ -222,14 +222,9 @@ pub fn find_color_on_screen(
     tolerance: u32,
     region: Option<Region>,
 ) -> Result<Option<(i32, i32)>, String> {
-    let hex = hex.trim_start_matches('#');
-    if hex.len() != 6 {
+    let Some(target) = parse_hex(&hex) else {
         return Ok(None);
-    }
-    let tr = u8::from_str_radix(&hex[0..2], 16).unwrap_or(0);
-    let tg = u8::from_str_radix(&hex[2..4], 16).unwrap_or(0);
-    let tb = u8::from_str_radix(&hex[4..6], 16).unwrap_or(0);
-    let target = [tr, tg, tb];
+    };
 
     let step: usize = if region.map(|r| r.w > 0 && r.h > 0).unwrap_or(false) {
         1
@@ -252,6 +247,51 @@ pub fn find_color_on_screen(
         }
     }
     Ok(None)
+}
+
+fn parse_hex(hex: &str) -> Option<[u8; 3]> {
+    let hex = hex.trim_start_matches('#');
+    if hex.len() != 6 {
+        return None;
+    }
+    let p = |i: usize| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok();
+    Some([p(0)?, p(2)?, p(4)?])
+}
+
+#[tauri::command(async)]
+pub fn find_all_color(
+    hex: String,
+    tolerance: u32,
+    region: Option<Region>,
+    merge_gap: Option<u32>,
+    min_pixels: Option<u32>,
+    max_objects: Option<usize>,
+) -> Result<Vec<crate::objects::ColorObject>, String> {
+    let Some(target) = parse_hex(&hex) else {
+        return Ok(Vec::new());
+    };
+    let limit = max_objects.unwrap_or(50);
+    let mut out = Vec::new();
+    for (img, ox, oy) in capture_targets(region)? {
+        let (w, h) = img.dimensions();
+        let part = crate::objects::objects_from_rgba(
+            img.as_raw(),
+            w,
+            h,
+            target,
+            tolerance,
+            merge_gap.unwrap_or(0),
+            min_pixels.unwrap_or(1),
+            limit,
+        );
+        out.extend(part.into_iter().map(|mut b| {
+            b.x += ox;
+            b.y += oy;
+            b
+        }));
+    }
+    crate::objects::sort_and_limit(&mut out, limit);
+    Ok(out)
 }
 
 fn decode_template_cached(template_b64: &str) -> Result<Arc<image::RgbaImage>, String> {

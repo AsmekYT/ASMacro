@@ -37,6 +37,11 @@ export const BLOCK_TEXT: Record<string, BlockTextEntry> = {
   sensor_mouse_y: { message0: 'block.sensor_mouse_y' },
   sensor_screen_width: { message0: 'block.sensor_screen_width' },
   sensor_screen_height: { message0: 'block.sensor_screen_height' },
+  sensor_find_all_color: {
+    message0: 'block.sensor_find_all_color',
+    tooltip: 'block.sensor_find_all_color.tip',
+  },
+  sensor_time_ms: { message0: 'block.sensor_time_ms', tooltip: 'block.sensor_time_ms.tip' },
   sensor_found_x: { message0: 'block.sensor_found_x' },
   sensor_found_y: { message0: 'block.sensor_found_y' },
   sensor_match_confidence: { message0: 'block.sensor_match_confidence' },

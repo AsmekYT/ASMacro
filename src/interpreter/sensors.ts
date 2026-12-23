@@ -205,6 +205,33 @@ export const sensorEvaluators: Record<string, Evaluator> = {
       return 0;
     }
   },
+  sensor_find_all_color: async (_block, _workspace, data) => {
+    try {
+      const res = await invoke<{ x: number; y: number; w: number; h: number; count: number }[]>(
+        'find_all_color',
+        {
+          hex: data.hex || '#FFFFFF',
+          tolerance: data.tolerance ?? 10,
+          region: regionFromData(data),
+          mergeGap: data.merge_gap ?? 2,
+          minPixels: data.min_pixels ?? 5,
+          maxObjects: data.max_objects ?? 50,
+        },
+      );
+      const objects = res || [];
+      const first = objects[0];
+      if (first) {
+        interpreterState.globalFoundX = Math.round(first.x + first.w / 2);
+        interpreterState.globalFoundY = Math.round(first.y + first.h / 2);
+        interpreterState.lastConfidence = 0;
+      }
+      return objects;
+    } catch (e) {
+      console.error('find_all_color failed:', e);
+      return [];
+    }
+  },
+  sensor_time_ms: async () => Math.round(performance.now()),
   sensor_mouse_x: async () => {
     const pos = await getMousePos();
     return pos[0];

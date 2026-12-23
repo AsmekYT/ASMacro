@@ -2,9 +2,7 @@
   "language": {
     "code": "en",
     "name": "English",
-    "match": [
-      "en"
-    ]
+    "match": ["en"]
   },
   "strings": {
     "dialog.ok": "OK",
@@ -316,6 +314,11 @@
     "field.tolerance150": "Tolerance (0-150)",
     "field.minConfidence": "Min Confidence (%)",
     "field.minConfidence.tip": "Match is accepted only when the similarity score reaches this percentage.",
+    "field.mergeGap": "Merge Gap (px)",
+    "field.mergeGap.tip": "Parts of the color this many pixels apart or closer count as one object.",
+    "field.minPixels": "Min Pixels",
+    "field.minPixels.tip": "Objects with fewer pixels are skipped, e.g. noise or stray pixels.",
+    "field.maxObjects": "Max Objects",
     "field.searchRegion": "Search Region",
     "field.searchRegion.tip": "Limit the search to a screen region. Faster and fewer false positives. Empty = whole screen(s).",
     "field.colorHex": "Color Hex",
@@ -400,6 +403,10 @@
     "block.sensor_screen_height": "Screen Height",
     "block.sensor_found_x": "Last Found X",
     "block.sensor_found_y": "Last Found Y",
+    "block.sensor_find_all_color": "Find All Objects of Color",
+    "block.sensor_find_all_color.tip": "Takes one screenshot of the region and returns every object of this color, largest first. Each object has x, y, w, h and count (number of pixels), in screen coordinates. Last Found X/Y is set to the center of the largest one.",
+    "block.sensor_time_ms": "Time (ms)",
+    "block.sensor_time_ms.tip": "Milliseconds since the app started. Subtract two readings to get the elapsed time.",
     "block.sensor_match_confidence": "Last Match Confidence (%)",
     "block.sensor_region_change": "Region Change (%)",
     "block.sensor_screen_text": "Find Screen Text",

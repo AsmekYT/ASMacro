@@ -8,6 +8,7 @@ mod humanize;
 mod i18n;
 mod input_state;
 mod input_types;
+mod objects;
 mod ocr;
 mod platform;
 mod programs;
@@ -184,6 +185,7 @@ fn main() {
             get_pixel_color,
             take_screenshot,
             find_color_on_screen,
+            find_all_color,
             find_template_on_screen,
             get_mouse_pos,
             get_screen_size,
