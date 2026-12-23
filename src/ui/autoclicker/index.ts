@@ -13,12 +13,11 @@ import {
   type MouseButton,
   type Activation,
 } from '../../autoclicker';
-import { renderPointsCard } from './points';
+import { renderPositionCard, reveal } from './position';
 import { showOverlayFor, hideClickOverlay } from '../clickOverlay';
 import { bindCheck, bindNumber, bindSelect } from '../bind';
 import { bindAutoclickerHotkeyButton } from '../autoclickerHotkey';
 import { createMousePicker, openKeyboardModal, keyLabel } from '../keyPicker';
-import { getMousePos } from '../../platformInfo';
 import { t } from '../../i18n';
 
 let statusTimer: ReturnType<typeof setInterval> | null = null;
@@ -56,7 +55,9 @@ export function renderAutoclicker(container: HTMLElement) {
   const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const toggle = (id: string, show: boolean) => {
     const el = document.getElementById(id);
-    if (el) el.style.display = show ? '' : 'none';
+    if (!el) return;
+    if (show && el.style.display === 'none' && el.closest('.ac-more')) reveal(el);
+    el.style.display = show ? '' : 'none';
   };
 
   const consoleEl = byId('acConsole');
@@ -136,20 +137,6 @@ export function renderAutoclicker(container: HTMLElement) {
     toggle('acCaseGroup', c.targetKind === 'key');
   };
 
-  const paintPositionRows = () => {
-    const fixed = c.positionMode === 'fixed';
-    byId<HTMLSelectElement>('acPositionMode').disabled = c.positionMode === 'sequence';
-    byId('acFixedPosGroup').classList.toggle('off', !fixed);
-    ['acPosX', 'acPosY', 'acUseCurrentPos'].forEach(id => {
-      byId<HTMLInputElement>(id).disabled = !fixed;
-    });
-    byId('acMarkersRow').classList.toggle('off', !fixed);
-    byId<HTMLInputElement>('acShowMarkers').disabled = !fixed;
-    byId('acPointMarkersRow').classList.toggle('off', c.positionMode !== 'sequence');
-    byId<HTMLInputElement>('acShowPointMarkers').disabled = c.positionMode !== 'sequence';
-    byId<HTMLInputElement>('acUseSequence').checked = c.positionMode === 'sequence';
-  };
-
   const paintHotkeyWarn = () => {
     hotkeyWarn.style.display = c.hotkey.trigger ? 'none' : '';
   };
@@ -170,7 +157,6 @@ export function renderAutoclicker(container: HTMLElement) {
   setUnitLabels();
   paintPicked();
   renderPreview();
-  paintPositionRows();
   paintHotkeyWarn();
   toggle('acRandomRateGroup', c.randomRate);
   toggle('acFixedRateGroup', !c.randomRate);
@@ -230,7 +216,12 @@ export function renderAutoclicker(container: HTMLElement) {
     },
   );
 
-  byId<HTMLDetailsElement>('acAdvanced').addEventListener('toggle', e => {
+  const advanced = byId<HTMLDetailsElement>('acAdvanced');
+  advanced.querySelector('summary')!.addEventListener('click', () => {
+    if (!advanced.open)
+      advanced.querySelectorAll('.ac-card').forEach((card, i) => reveal(card, i * 50));
+  });
+  advanced.addEventListener('toggle', e => {
     c.advanced = (e.target as HTMLDetailsElement).open;
     saveAutoclickerConfig();
   });
@@ -255,30 +246,7 @@ export function renderAutoclicker(container: HTMLElement) {
   );
   bindNumber('acDoubleGap', v => (c.doubleGapMs = Math.max(0, v)), persist);
 
-  bindSelect(
-    'acPositionMode',
-    v => {
-      c.positionMode = c.basePositionMode = v as 'cursor' | 'fixed';
-      paintPositionRows();
-    },
-    persist,
-  );
-  bindCheck('acShowMarkers', v => (c.showMarkers = v), persist);
-  bindCheck('acShowPointMarkers', v => (c.showPointMarkers = v), persist);
-  bindNumber('acPosX', v => (c.posX = Math.round(v)), persist);
-  bindNumber('acPosY', v => (c.posY = Math.round(v)), persist);
-  byId('acUseCurrentPos').addEventListener('click', async () => {
-    try {
-      const [x, y] = await getMousePos();
-      c.posX = x;
-      c.posY = y;
-      byId<HTMLInputElement>('acPosX').value = String(x);
-      byId<HTMLInputElement>('acPosY').value = String(y);
-      persist();
-    } catch (e) {}
-  });
-
-  renderPointsCard(c, { persist, paintPositionRows, refreshOverlay });
+  renderPositionCard(c, { persist, refreshOverlay });
   paintSummary();
   void refreshOverlay();
 

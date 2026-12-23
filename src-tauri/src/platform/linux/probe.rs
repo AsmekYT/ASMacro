@@ -95,6 +95,7 @@ pub fn capabilities() -> Capabilities {
         input_write: uinput_writable,
         input_read: input_readable,
         ocr: ocr_present,
+        markers: std::env::var_os("APPIMAGE").is_none(),
         notes,
     }
 }

@@ -6,6 +6,7 @@ export type PlatformCapabilities = {
   input_write: boolean;
   input_read: boolean;
   ocr: boolean;
+  markers: boolean;
   notes: string[];
 };
 
@@ -15,6 +16,7 @@ const FALLBACK: PlatformCapabilities = {
   input_write: true,
   input_read: true,
   ocr: true,
+  markers: true,
   notes: [],
 };
 

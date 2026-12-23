@@ -1,20 +1,35 @@
-import { type AutoclickerConfig, type ClickPoint } from '../../autoclicker';
+import {
+  activePoints as pointsOf,
+  type AutoclickerConfig,
+  type ClickPoint,
+  type PositionMode,
+} from '../../autoclicker';
 import { openScreenPicker, makePickButtons } from '../screenPicker';
 import { hideClickOverlay } from '../clickOverlay';
 import { virtualBounds, listScreens, screenLabel, type ScreenInfo } from '../../screens';
 import { bindCheck, bindNumber } from '../bind';
-import { getMousePos } from '../../platformInfo';
 import { t } from '../../i18n';
+import { getPlatformCapabilities } from '../../platformInfo';
 
-type PointsDeps = {
+export function reveal(el: Element, delay = 0) {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  el.animate?.(
+    [
+      { opacity: 0, transform: 'translateY(-6px)' },
+      { opacity: 1, transform: 'none' },
+    ],
+    { duration: 220, delay, easing: 'ease-out', fill: 'backwards' },
+  );
+}
+
+type PositionDeps = {
   persist: () => void;
-  paintPositionRows: () => void;
   refreshOverlay: () => Promise<void>;
 };
 
-export function renderPointsCard(
+export function renderPositionCard(
   c: AutoclickerConfig,
-  { persist, paintPositionRows, refreshOverlay }: PointsDeps,
+  { persist, refreshOverlay }: PositionDeps,
 ) {
   const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -22,6 +37,10 @@ export function renderPointsCard(
   const pointCount = byId('acPointCount');
   const mapEl = byId('acMap');
   const mapScreenEl = byId<HTMLSelectElement>('acMapScreen');
+  const markersEl = byId<HTMLInputElement>('acShowMarkers');
+  const modeButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('#acPositionMode .seg-btn'),
+  );
   let allScreens = { x: 0, y: 0, w: 1920, h: 1080 };
   let screens: ScreenInfo[] = [];
 
@@ -30,27 +49,42 @@ export function renderPointsCard(
     screens.find(s => s.is_primary) ||
     screens[0];
 
-  const mapBounds = () => {
-    if (mapScreenEl.value === 'all' || !screens.length) return allScreens;
-    const s =
-      mapScreenEl.value === 'auto'
-        ? screenOf(c.points[0])
-        : screens.find(x => String(x.index) === mapScreenEl.value) || screenOf(c.points[0]);
-    return s ? { x: s.x, y: s.y, w: s.w, h: s.h } : allScreens;
+  const activePoints = () => pointsOf(c);
+
+  const markerKey = () => (c.positionMode === 'fixed' ? 'showMarkers' : 'showPointMarkers');
+
+  const paintMode = () => {
+    byId('acPosCard')
+      .querySelectorAll<HTMLElement>('[data-modes]')
+      .forEach(el => {
+        const show = el.dataset.modes!.split(' ').includes(c.positionMode);
+        if (show && el.hidden) reveal(el);
+        el.hidden = !show;
+      });
+    modeButtons.forEach(b => b.classList.toggle('selected', b.dataset.val === c.positionMode));
+    markersEl.checked = c[markerKey()];
   };
 
+  const mapScreen = () =>
+    c.mapScreen === 'all'
+      ? null
+      : screens.find(x => String(x.index) === c.mapScreen) || screenOf(activePoints()[0]);
+
   const renderMap = () => {
-    const screen = mapBounds();
+    const s = screens.length ? mapScreen() : null;
+    mapScreenEl.value = s ? String(s.index) : 'all';
+    const screen = s ? { x: s.x, y: s.y, w: s.w, h: s.h } : allScreens;
     mapEl.style.aspectRatio = `${screen.w} / ${screen.h}`;
     mapEl.innerHTML = '';
-    if (c.points.length === 0) {
+    const points = activePoints();
+    if (points.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'ac-map-empty';
-      empty.textContent = t('ac.mapEmpty');
+      empty.textContent = c.positionMode === 'cursor' ? t('ac.mapCursor') : t('ac.mapEmpty');
       mapEl.appendChild(empty);
       return;
     }
-    c.points.forEach((p, i) => {
+    points.forEach((p, i) => {
       const left = ((p.x - screen.x) / screen.w) * 100;
       const top = ((p.y - screen.y) / screen.h) * 100;
       const dot = document.createElement('span');
@@ -58,28 +92,27 @@ export function renderPointsCard(
       dot.className = off ? 'ac-map-dot ac-map-dot-off' : 'ac-map-dot';
       dot.style.left = `${Math.min(100, Math.max(0, left))}%`;
       dot.style.top = `${Math.min(100, Math.max(0, top))}%`;
-      dot.textContent = String(i + 1);
+      dot.textContent = c.positionMode === 'sequence' ? String(i + 1) : '';
       dot.title = `${p.x}, ${p.y}`;
       mapEl.appendChild(dot);
     });
   };
 
-  virtualBounds()
-    .then(b => {
-      if (b.w > 0 && b.h > 0) {
-        allScreens = b;
-        renderMap();
-      }
-    })
-    .catch(() => {});
+  const persistMap = () => {
+    renderMap();
+    persist();
+  };
+
   listScreens()
-    .then(list => {
+    .then(async list => {
       screens = list;
+      const b = await virtualBounds(list);
+      if (b.w > 0 && b.h > 0) allScreens = b;
+      renderMap();
       if (screens.length < 2) return;
-      mapScreenEl.classList.remove('hidden');
+      byId('acMapScreenRow').classList.remove('hidden');
       mapScreenEl.replaceChildren();
       const options: [string, string][] = [
-        ['auto', t('ac.mapScreenAuto')],
         ...screens.map(s => [String(s.index), screenLabel(s)] as [string, string]),
         ['all', t('ac.mapScreenAll')],
       ];
@@ -89,19 +122,16 @@ export function renderPointsCard(
         opt.textContent = label;
         mapScreenEl.appendChild(opt);
       }
-      if (options.some(([value]) => value === c.mapScreen)) mapScreenEl.value = c.mapScreen;
       renderMap();
     })
     .catch(() => {});
   mapScreenEl.addEventListener('change', () => {
     c.mapScreen = mapScreenEl.value;
-    renderMap();
-    persist();
+    persistMap();
   });
 
   const renderPoints = () => {
     renderMap();
-    paintPositionRows();
     pointCount.textContent = t('ac.pointsCount', { count: c.points.length });
     pointList.innerHTML = '';
     if (c.points.length === 0) {
@@ -128,7 +158,7 @@ export function renderPointsCard(
           if (!Number.isFinite(v)) return;
           if (input.dataset.axis === 'x') p.x = v;
           else p.y = v;
-          persist();
+          persistMap();
         });
       });
       row.querySelectorAll<HTMLButtonElement>('button[data-act]').forEach(btn => {
@@ -147,40 +177,44 @@ export function renderPointsCard(
     });
   };
 
-  const usePoints = () => {
-    c.positionMode = 'sequence';
-    paintPositionRows();
-  };
-
   const addPoint = (p: ClickPoint) => {
     c.points.push(p);
-    usePoints();
     renderPoints();
     persist();
   };
 
-  renderPoints();
+  const setFixed = (p: ClickPoint) => {
+    c.posX = p.x;
+    c.posY = p.y;
+    byId<HTMLInputElement>('acPosX').value = String(p.x);
+    byId<HTMLInputElement>('acPosY').value = String(p.y);
+    persistMap();
+  };
 
-  byId('acAddCurrentPoint').addEventListener('click', async () => {
-    try {
-      const [x, y] = await getMousePos();
-      addPoint({ x, y });
-    } catch (e) {}
+  paintMode();
+  renderPoints();
+  void getPlatformCapabilities().then(caps => {
+    if (!caps.markers) markersEl.closest('.ac-markers-row')?.remove();
   });
+
+  modeButtons.forEach(btn =>
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.val as PositionMode;
+      if (mode === c.positionMode) return;
+      c.positionMode = mode;
+      paintMode();
+      persistMap();
+    }),
+  );
+
+  bindCheck('acShowMarkers', v => (c[markerKey()] = v), persist);
+  bindNumber('acPosX', v => (c.posX = Math.round(v)), persistMap);
+  bindNumber('acPosY', v => (c.posY = Math.round(v)), persistMap);
   byId('acClearPoints').addEventListener('click', () => {
     c.points = [];
     renderPoints();
     persist();
   });
-  byId<HTMLInputElement>('acUseSequence').addEventListener('change', e => {
-    if ((e.target as HTMLInputElement).checked) usePoints();
-    else {
-      c.positionMode = c.basePositionMode;
-      paintPositionRows();
-    }
-    persist();
-  });
-
   const pickModeButtons = Array.from(
     document.querySelectorAll<HTMLButtonElement>('#acPickMode .seg-btn'),
   );
@@ -194,17 +228,26 @@ export function renderPointsCard(
 
   byId('acPointPick').appendChild(
     makePickButtons(t('ac.point'), async () => {
+      if (c.positionMode === 'cursor') return;
+      const fixed = c.positionMode === 'fixed';
+      const multi = !fixed && c.pickMulti;
       await hideClickOverlay();
       await openScreenPicker({
         mode: 'point',
         showZoom: true,
-        multi: c.pickMulti,
-        infoText: c.pickMulti ? t('ac.pickPointsInfo') : t('ac.pickPointInfo'),
+        multi,
+        infoText: fixed
+          ? t('ac.pickFixedInfo')
+          : multi
+            ? t('ac.pickPointsInfo')
+            : t('ac.pickPointInfo'),
         onPoint: (imgX, imgY, res) => {
-          addPoint({
+          const p = {
             x: Math.round(imgX + (res.display_x || 0)),
             y: Math.round(imgY + (res.display_y || 0)),
-          });
+          };
+          if (fixed) setFixed(p);
+          else addPoint(p);
         },
         onDone: () => {
           void refreshOverlay();

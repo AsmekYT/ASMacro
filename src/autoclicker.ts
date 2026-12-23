@@ -44,7 +44,6 @@ export type AutoclickerConfig = {
   doubleClick: boolean;
   doubleGapMs: number;
   positionMode: PositionMode;
-  basePositionMode: 'cursor' | 'fixed';
   posX: number;
   posY: number;
   points: ClickPoint[];
@@ -87,7 +86,6 @@ export const defaultAutoclickerConfig: AutoclickerConfig = {
   doubleClick: false,
   doubleGapMs: 60,
   positionMode: 'cursor',
-  basePositionMode: 'cursor',
   posX: 0,
   posY: 0,
   points: [],
@@ -122,12 +120,6 @@ function migratePositionMode(parsed: Record<string, unknown>): PositionMode {
   return parsed.fixedPos === true ? 'fixed' : 'cursor';
 }
 
-function migrateBasePosition(parsed: Record<string, unknown>): 'cursor' | 'fixed' {
-  const base = parsed.basePositionMode;
-  if (base === 'cursor' || base === 'fixed') return base;
-  return migratePositionMode(parsed) === 'fixed' ? 'fixed' : 'cursor';
-}
-
 function sanitize(raw: unknown): Partial<AutoclickerConfig> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const src = raw as Record<string, unknown>;
@@ -153,7 +145,6 @@ export function normalizeAutoclickerConfig(raw: unknown): AutoclickerConfig {
     ...parsed,
     hotkey: mergeHotkey(parsed.hotkey),
     positionMode: migratePositionMode(legacy),
-    basePositionMode: migrateBasePosition(legacy),
     showPointMarkers: (parsed.showPointMarkers ?? parsed.showMarkers ?? false) as boolean,
     points: normalizePoints(parsed.points),
   };
@@ -243,6 +234,11 @@ export function toBackendConfig(c: AutoclickerConfig): unknown {
       ? { margin_px: Math.round(c.edgeMarginPx), corners_only: c.edgeCornersOnly }
       : null,
   };
+}
+
+export function activePoints(c: AutoclickerConfig): ClickPoint[] {
+  if (c.positionMode === 'fixed') return [{ x: Math.round(c.posX), y: Math.round(c.posY) }];
+  return c.positionMode === 'sequence' ? c.points : [];
 }
 
 export function effectiveCps(c: AutoclickerConfig): { min: number; max: number } {

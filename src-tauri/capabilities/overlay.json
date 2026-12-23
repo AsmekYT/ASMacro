@@ -3,7 +3,7 @@
   "identifier": "overlay",
   "description": "Capability for the click-marker overlay window",
   "windows": [
-    "ac-overlay"
+    "ac-overlay-*"
   ],
   "permissions": [
     "core:event:default"

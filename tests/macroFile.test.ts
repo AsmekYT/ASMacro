@@ -44,7 +44,6 @@ describe('round-trip', () => {
       ...defaultAutoclickerConfig,
       rate: 42,
       positionMode: 'sequence' as const,
-      basePositionMode: 'fixed' as const,
       points: [{ x: 1, y: 2 }],
       showPointMarkers: true,
     };

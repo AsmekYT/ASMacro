@@ -170,7 +170,6 @@ describe('applyAutoclickerConfig', () => {
   it('clone round-trip', () => {
     const state = {
       positionMode: 'sequence',
-      basePositionMode: 'fixed',
       showMarkers: false,
       showPointMarkers: true,
       pickMulti: true,
@@ -194,9 +193,7 @@ describe('applyAutoclickerConfig', () => {
 
   it('upgrades old marker toggles', () => {
     applyAutoclickerConfig({ positionMode: 'fixed', showMarkers: true });
-    expect(autoclicker).toMatchObject({ basePositionMode: 'fixed', showPointMarkers: true });
-    applyAutoclickerConfig({ positionMode: 'sequence' });
-    expect(autoclicker.basePositionMode).toBe('cursor');
+    expect(autoclicker).toMatchObject({ positionMode: 'fixed', showPointMarkers: true });
   });
 });
 

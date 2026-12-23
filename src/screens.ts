@@ -20,9 +20,9 @@ export async function listScreens(): Promise<ScreenInfo[]> {
 export const screenLabel = (s: ScreenInfo) =>
   (s.name?.trim() || t('picker.monitor', { n: s.index + 1 })) + (s.is_primary ? ' ★' : '');
 
-export async function virtualBounds(): Promise<Bounds> {
+export async function virtualBounds(list?: ScreenInfo[]): Promise<Bounds> {
   try {
-    const screens = await listScreens();
+    const screens = list ?? (await listScreens());
     if (screens.length) {
       const x = Math.min(...screens.map(s => s.x));
       const y = Math.min(...screens.map(s => s.y));

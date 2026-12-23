@@ -208,6 +208,7 @@ pub struct Capabilities {
     pub input_write: bool,
     pub input_read: bool,
     pub ocr: bool,
+    pub markers: bool,
     pub notes: Vec<String>,
 }
 

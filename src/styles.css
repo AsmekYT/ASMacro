@@ -846,9 +846,6 @@ main {
 .dense-row + .dense-row {
   border-top: 1px solid color-mix(in srgb, var(--border-color) 55%, transparent);
 }
-.dense-row.off {
-  opacity: 0.45;
-}
 #acFixedPosGroup .dense-label {
   white-space: nowrap;
 }
@@ -857,9 +854,6 @@ main {
 .gui-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-.ac-sequence-row {
-  margin-bottom: 8px;
 }
 .dense-row.sub {
   padding-left: 14px;
@@ -1091,13 +1085,17 @@ main {
 .ac-card .dense-control .prop-select {
   width: 168px;
 }
-.ac-card .ac-points-actions,
-.ac-card .ac-points-pick {
-  padding-left: 14px;
-}
 
+.ac-grid-main {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  align-items: start;
+}
+.ac-card-tall {
+  grid-row: span 2;
+}
 .ac-card-wide {
-  column-span: all;
+  grid-column: 1 / -1;
 }
 .ac-points-layout {
   display: flex;
@@ -1121,6 +1119,11 @@ main {
   overflow: hidden;
 }
 .ac-map-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ac-map-screen .prop-select {
   width: 100%;
 }
 .ac-map-dot {
@@ -1156,10 +1159,16 @@ main {
   flex: 1 1 300px;
   min-width: 260px;
 }
-.ac-points-side .ac-points-pick,
-.ac-points-side .ac-points-actions,
-.ac-points-side .ac-points {
-  padding-left: 0;
+#acPosCard [hidden],
+#acPosCard .hidden {
+  display: none;
+}
+#acPosCard .ac-card-title [hidden] {
+  display: inline-block;
+  visibility: hidden;
+}
+.ac-markers-row {
+  border-top: 1px solid color-mix(in srgb, var(--border-color) 55%, transparent);
 }
 
 .ac-target-preview {
@@ -1207,7 +1216,7 @@ main {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 210px;
+  width: fit-content;
   margin-bottom: 10px;
   padding: 6px 0;
   font-size: 0.85rem;
@@ -1221,7 +1230,6 @@ main {
 }
 .ac-more > summary::after {
   content: '▾';
-  margin-left: auto;
   transition: transform 0.15s;
 }
 .ac-more[open] > summary::after {
@@ -1270,7 +1278,7 @@ main {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 0 4px 14px;
+  padding: 8px 0 4px;
   max-height: 220px;
   overflow-y: auto;
 }
@@ -1300,10 +1308,7 @@ main {
 .ac-points-actions {
   display: flex;
   gap: 8px;
-  padding: 4px 0 8px 14px;
-}
-.ac-points-pick {
-  padding-left: 14px;
+  padding: 4px 0 8px;
 }
 .ac-points-pick .pick-btn-group {
   margin-bottom: 10px;

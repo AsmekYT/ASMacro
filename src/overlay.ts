@@ -1,4 +1,5 @@
-import { listen } from '@tauri-apps/api/event';
+import { emit, listen } from '@tauri-apps/api/event';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 
 export type OverlayPoint = { x: number; y: number };
 export type OverlayPayload = {
@@ -31,11 +32,13 @@ function paint() {
   });
 }
 
-listen<OverlayPayload>('ac-overlay-points', event => {
-  payload = event.payload;
-  if (activeIndex >= payload.points.length) activeIndex = -1;
-  paint();
-});
+getCurrentWebviewWindow()
+  .listen<OverlayPayload>('ac-overlay-points', event => {
+    payload = event.payload;
+    if (activeIndex >= payload.points.length) activeIndex = -1;
+    paint();
+  })
+  .then(() => emit('ac-overlay-ready'));
 
 listen<{ index: number }>('autoclicker-point', event => {
   if (payload.single) return;

@@ -7,7 +7,9 @@ vi.mock('@tauri-apps/api/core', () => ({
           { index: 0, x: 0, y: 0, w: 1920, h: 1080, is_primary: true, name: 'Dell U2414H' },
           { index: 1, x: 1920, y: 0, w: 1920, h: 1200, is_primary: false, name: null },
         ]
-      : { running: false, clicks: 0 },
+      : cmd === 'platform_capabilities'
+        ? { platform: 'windows', markers: true, notes: [] }
+        : { running: false, clicks: 0 },
   ),
 }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => {}) }));
@@ -85,33 +87,44 @@ describe('autoclicker panel', () => {
     expect(opened).toHaveBeenCalled();
   });
 
-  it('sequence toggle', () => {
+  it('position modes', () => {
     const $ = render({
       positionMode: 'fixed',
-      basePositionMode: 'fixed',
-      showMarkers: false,
+      posX: 10,
+      posY: 20,
+      showMarkers: true,
       showPointMarkers: false,
       points: [{ x: 10, y: 20 }],
     });
-    const xy = $('acFixedPosGroup');
-    const select = $<HTMLSelectElement>('acPositionMode');
-    const toggle = $<HTMLInputElement>('acUseSequence');
-    expect([...select.options].map(o => o.value)).toEqual(['cursor', 'fixed']);
-    expect(toggle.checked).toBe(false);
+    const seg = (mode: string) =>
+      $('acPositionMode').querySelector<HTMLButtonElement>(`[data-val="${mode}"]`)!;
+    const markers = $<HTMLInputElement>('acShowMarkers');
+    const shown = (id: string) => !$(id).closest('[hidden]');
+    expect(seg('fixed').classList.contains('selected')).toBe(true);
+    expect([shown('acPosX'), shown('acPointList'), shown('acPointPick')]).toEqual([
+      true,
+      false,
+      true,
+    ]);
+    expect(markers.checked).toBe(true);
+    expect($('acMap').querySelectorAll('.ac-map-dot')).toHaveLength(1);
 
-    change(toggle, true);
+    seg('sequence').click();
     expect(autoclicker.positionMode).toBe('sequence');
-    expect(select.disabled).toBe(true);
-    expect(xy.style.display).toBe('');
-    expect(xy.classList.contains('off')).toBe(true);
-    expect($<HTMLInputElement>('acShowMarkers').disabled).toBe(true);
+    expect([shown('acPosX'), shown('acPointList'), shown('acPointPick')]).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    expect(markers.checked).toBe(false);
+    change(markers, true);
+    expect(autoclicker).toMatchObject({ showPointMarkers: true, showMarkers: true });
 
-    change($<HTMLInputElement>('acShowPointMarkers'), true);
-    expect(autoclicker).toMatchObject({ showPointMarkers: true, showMarkers: false });
-
-    change(toggle, false);
-    expect(autoclicker.positionMode).toBe('fixed');
-    expect(select.disabled).toBe(false);
+    seg('cursor').click();
+    expect(autoclicker.positionMode).toBe('cursor');
+    expect([shown('acPointPick'), shown('acShowMarkers')]).toEqual([false, false]);
+    expect($('acMap').textContent).toBe('Clicks wherever the cursor is — nothing to pick.');
+    expect($('acSummary').textContent).toContain('wherever the cursor is');
   });
 
   it('point preview per screen', async () => {
@@ -121,9 +134,9 @@ describe('autoclicker panel', () => {
     expect(ratio()).toBe('1920 / 1200');
 
     const sel = $<HTMLSelectElement>('acMapScreen');
-    expect(sel.classList.contains('hidden')).toBe(false);
+    expect(sel.value).toBe('1');
+    expect($('acMapScreenRow').classList.contains('hidden')).toBe(false);
     expect([...sel.options].map(o => [o.value, o.textContent])).toEqual([
-      ['auto', 'Screen of the points'],
       ['0', 'Dell U2414H ★'],
       ['1', 'Monitor 2'],
       ['all', 'All screens'],

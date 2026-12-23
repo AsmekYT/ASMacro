@@ -6,7 +6,6 @@ import target from '../assets/icons/target.svg?raw';
 import rate from '../assets/icons/rate.svg?raw';
 import position from '../assets/icons/position.svg?raw';
 import activation from '../assets/icons/activation.svg?raw';
-import points from '../assets/icons/points.svg?raw';
 
 export const icons = {
   editor,
@@ -17,7 +16,6 @@ export const icons = {
   rate,
   position,
   activation,
-  points,
 };
 
 export function mountIcons(root: ParentNode = document) {

@@ -66,6 +66,7 @@ pub fn capabilities() -> Capabilities {
         input_write: true,
         input_read: true,
         ocr: true,
+        markers: true,
         notes: vec![],
     }
 }

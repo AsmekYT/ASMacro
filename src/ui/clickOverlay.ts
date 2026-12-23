@@ -1,78 +1,104 @@
-import { emitTo } from '@tauri-apps/api/event';
+import { emitTo, listen } from '@tauri-apps/api/event';
 import { PhysicalPosition, PhysicalSize } from '@tauri-apps/api/dpi';
-import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { virtualBounds } from '../screens';
+import { WebviewWindow, getAllWebviewWindows } from '@tauri-apps/api/webviewWindow';
+import { listScreens, type ScreenInfo } from '../screens';
 import type { OverlayPoint, OverlayPayload } from '../overlay';
-import type { AutoclickerConfig } from '../autoclicker';
+import { activePoints, type AutoclickerConfig } from '../autoclicker';
+import { app } from '../../src-tauri/tauri.conf.json';
+import { reportError } from './toast';
+import { t } from '../i18n';
+import { getPlatformCapabilities } from '../platformInfo';
 
-const LABEL = 'ac-overlay';
+const PREFIX = 'ac-overlay-';
 
-let creating: Promise<WebviewWindow | null> | null = null;
-let origin = { x: 0, y: 0 };
+let screens: ScreenInfo[] = [];
+let creating: Promise<void> | null = null;
+let last: Omit<OverlayPayload, 'origin'> | null = null;
+let ready: Promise<unknown> | null = null;
 
-async function ensureWindow(): Promise<WebviewWindow | null> {
-  const existing = await WebviewWindow.getByLabel(LABEL);
-  if (existing) return existing;
-  if (creating) return creating;
+const sendLast = async () => {
+  if (!last) return;
+  const payload = last;
+  await Promise.all(
+    screens.map(s =>
+      emitTo(PREFIX + s.index, 'ac-overlay-points', {
+        ...payload,
+        origin: { x: s.x, y: s.y },
+      }).catch(() => {}),
+    ),
+  );
+};
 
-  creating = (async () => {
-    const b = await virtualBounds();
-    origin = { x: b.x, y: b.y };
-    const win = new WebviewWindow(LABEL, {
-      url: 'overlay.html',
-      transparent: true,
-      decorations: false,
-      alwaysOnTop: true,
-      skipTaskbar: true,
-      shadow: false,
-      resizable: false,
-      focus: false,
-      visible: false,
-      width: 100,
-      height: 100,
-    });
-    await new Promise<void>((resolve, reject) => {
-      win.once('tauri://created', () => resolve());
-      win.once('tauri://error', e => reject(e));
-    });
-    await win.setIgnoreCursorEvents(true);
-    await win.setPosition(new PhysicalPosition(b.x, b.y));
-    await win.setSize(new PhysicalSize(b.w, b.h));
-    await win.setAlwaysOnTop(true);
-    await win.show();
-    return win;
+const overlayWindows = async () =>
+  (await getAllWebviewWindows().catch(() => [])).filter(w => w.label.startsWith(PREFIX));
+
+async function createWindow(s: ScreenInfo) {
+  const options: ConstructorParameters<typeof WebviewWindow>[1] & {
+    additionalBrowserArgs?: string;
+  } = {
+    url: 'overlay.html',
+    additionalBrowserArgs: app.windows[0]?.additionalBrowserArgs,
+    transparent: true,
+    decorations: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    shadow: false,
+    resizable: false,
+    focus: false,
+    visible: false,
+    width: 100,
+    height: 100,
+  };
+  const win = new WebviewWindow(PREFIX + s.index, options);
+  await new Promise<void>((resolve, reject) => {
+    win.once('tauri://created', () => resolve());
+    win.once('tauri://error', e => reject(e));
+  });
+  await win.setIgnoreCursorEvents(true);
+  await win.setPosition(new PhysicalPosition(s.x, s.y));
+  await win.setSize(new PhysicalSize(s.w, s.h - 1));
+  await win.show();
+}
+
+async function ensureWindows() {
+  screens = await listScreens();
+  const wanted = new Set(screens.map(s => PREFIX + s.index));
+  const wins = await overlayWindows();
+  await Promise.all(wins.filter(w => !wanted.has(w.label)).map(w => w.destroy().catch(() => {})));
+  const open = new Set(wins.map(w => w.label));
+  const missing = screens.filter(s => !open.has(PREFIX + s.index));
+  if (!missing.length) return;
+  creating ??= (async () => {
+    ready ??= listen('ac-overlay-ready', () => void sendLast());
+    await ready;
+    await Promise.all(missing.map(createWindow));
   })()
-    .catch(() => null)
+    .catch(e => reportError(e, t('error.unexpected')))
     .finally(() => {
       creating = null;
     });
-
-  return creating;
+  await creating;
 }
 
 async function showClickOverlay(points: OverlayPoint[], single = false): Promise<void> {
-  if (!points.length) {
+  if (!points.length || !(await getPlatformCapabilities()).markers) {
     await hideClickOverlay();
     return;
   }
-  const win = await ensureWindow();
-  if (!win) return;
-  try {
-    await emitTo(LABEL, 'ac-overlay-points', { points, origin, single } satisfies OverlayPayload);
-  } catch (e) {}
+  last = { points, single };
+  await ensureWindows().catch(() => {});
+  if (last) await sendLast();
+  else await hideClickOverlay();
 }
 
 export async function hideClickOverlay(): Promise<void> {
-  try {
-    const win = await WebviewWindow.getByLabel(LABEL);
-    await win?.destroy();
-  } catch (e) {}
+  last = null;
+  await creating;
+  await Promise.all((await overlayWindows()).map(w => w.destroy().catch(() => {})));
 }
 
 export function showOverlayFor(c: AutoclickerConfig): Promise<void> {
-  if (c.positionMode === 'fixed' && c.showMarkers) {
-    return showClickOverlay([{ x: Math.round(c.posX), y: Math.round(c.posY) }], true);
-  }
-  if (c.positionMode !== 'sequence' || !c.showPointMarkers) return hideClickOverlay();
-  return showClickOverlay(c.points.map(p => ({ x: p.x, y: p.y })));
+  const fixed = c.positionMode === 'fixed';
+  if (!(fixed ? c.showMarkers : c.showPointMarkers)) return hideClickOverlay();
+  return showClickOverlay(activePoints(c), fixed);
 }

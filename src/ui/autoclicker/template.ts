@@ -15,8 +15,8 @@ export function panelHtml(c: AutoclickerConfig): string {
 
   <button type="button" class="ac-warn" id="acHotkeyWarn"><span class="ac-warn-icon">!</span><span>${t('ac.hotkeyWarn')}</span><span class="ac-warn-action">${t('ac.setHotkey')}</span></button>
 
-  <div class="ac-grid">
-    <div class="ac-card">
+  <div class="ac-grid ac-grid-main">
+    <div class="ac-card ac-card-tall">
       <h4 class="ac-card-title">${icons.target}${t('ac.target')}</h4>
       <div class="dense-row">
         <span class="dense-label">${t('ac.whatToClick')}</span>
@@ -67,31 +67,6 @@ export function panelHtml(c: AutoclickerConfig): string {
     </div>
 
     <div class="ac-card">
-      <h4 class="ac-card-title">${icons.position}${t('ac.position')}</h4>
-      <div class="dense-row">
-        <span class="dense-label">${t('ac.positionMode')}</span>
-        <span class="dense-control">
-          <select id="acPositionMode" class="prop-select">
-            <option value="cursor" ${c.basePositionMode === 'cursor' ? 'selected' : ''}>${t('ac.positionMode.cursor')}</option>
-            <option value="fixed" ${c.basePositionMode === 'fixed' ? 'selected' : ''}>${t('ac.positionMode.fixed')}</option>
-          </select>
-        </span>
-      </div>
-      <div class="dense-row sub" id="acFixedPosGroup">
-        <span class="dense-label">X / Y</span>
-        <span class="dense-control">
-          <input type="number" id="acPosX" class="prop-input num" value="${c.posX}">
-          <input type="number" id="acPosY" class="prop-input num" value="${c.posY}">
-          <button id="acUseCurrentPos" class="gui-btn" title="${t('ac.useCurrent.help')}">${t('ac.useCurrent')}</button>
-        </span>
-      </div>
-      <div class="dense-row" id="acMarkersRow">
-        <label class="dense-label" for="acShowMarkers">${t('ac.showMarker')} <span class="help-icon" title="${t('ac.showMarker.help')}">?</span></label>
-        <span class="dense-control"><input type="checkbox" class="switch" id="acShowMarkers" ${c.showMarkers ? 'checked' : ''}></span>
-      </div>
-    </div>
-
-    <div class="ac-card">
       <h4 class="ac-card-title">${icons.activation}${t('ac.activation')}</h4>
       <div class="dense-row">
         <span class="dense-label">${t('ac.mode')}</span>
@@ -108,52 +83,72 @@ export function panelHtml(c: AutoclickerConfig): string {
       </div>
     </div>
 
-    <div class="ac-card ac-card-wide">
+    <div class="ac-card ac-card-wide" id="acPosCard">
       <h4 class="ac-card-title">
-        ${icons.points}${t('ac.points')}
-        <span class="kbd" id="acPointCount"></span>
-        <span class="help-icon" title="${t('ac.points.help')}">?</span>
+        ${icons.position}${t('ac.position')}
+        <span class="kbd" id="acPointCount" data-modes="sequence"></span>
+        <span class="help-icon" data-modes="sequence" title="${t('ac.points.help')}">?</span>
       </h4>
+      <div class="dense-row">
+        <span class="dense-label">${t('ac.positionMode')}</span>
+        <span class="dense-control">
+          <span class="seg" id="acPositionMode">
+            ${(['cursor', 'fixed', 'sequence'] as const)
+              .map(
+                m =>
+                  `<button type="button" class="seg-btn" data-val="${m}">${t(`ac.positionMode.${m}`)}</button>`,
+              )
+              .join('')}
+          </span>
+        </span>
+      </div>
       <div class="ac-points-layout">
         <div class="ac-map-col">
           <div class="ac-map" id="acMap"></div>
-          <select id="acMapScreen" class="prop-select ac-map-screen hidden" title="${t('ac.mapScreen')}"></select>
+          <label class="ac-map-screen hidden" id="acMapScreenRow">
+            <span class="dense-label">${t('ac.mapScreen')}</span>
+            <select id="acMapScreen" class="prop-select"></select>
+          </label>
         </div>
         <div class="ac-points-side">
-          <div class="dense-row">
-            <label class="dense-label" for="acUseSequence"><b>${t('ac.positionMode.sequence')}</b></label>
-            <span class="dense-control"><input type="checkbox" class="switch" id="acUseSequence" ${c.positionMode === 'sequence' ? 'checked' : ''}></span>
-          </div>
-          <div class="dense-row ac-sequence-row" id="acPointMarkersRow">
-            <label class="dense-label" for="acShowPointMarkers">${t('ac.showMarkers')} <span class="help-icon" title="${t('ac.showMarkers.help')}">?</span></label>
-            <span class="dense-control"><input type="checkbox" class="switch" id="acShowPointMarkers" ${c.showPointMarkers ? 'checked' : ''}></span>
-          </div>
-          <div class="ac-points-pick" id="acPointPick"></div>
-          <div class="ac-points-actions">
-            <button id="acAddCurrentPoint" class="gui-btn">${t('ac.addCurrentPoint')}</button>
-            <button id="acClearPoints" class="gui-btn">${t('ac.clearPoints')}</button>
-          </div>
-          <div class="dense-row">
-            <span class="dense-label">${t('ac.pickMode')}</span>
+          <div class="ac-points-pick" id="acPointPick" data-modes="fixed sequence"></div>
+          <div class="dense-row" id="acFixedPosGroup" data-modes="fixed">
+            <span class="dense-label">X / Y</span>
             <span class="dense-control">
-              <span class="seg" id="acPickMode">
-                <button type="button" class="seg-btn ${c.pickMulti ? '' : 'selected'}" data-val="single">${t('ac.pickOne')}</button>
-                <button type="button" class="seg-btn ${c.pickMulti ? 'selected' : ''}" data-val="multi">${t('ac.pickMany')}</button>
-              </span>
+              <input type="number" id="acPosX" class="prop-input num" value="${c.posX}">
+              <input type="number" id="acPosY" class="prop-input num" value="${c.posY}">
             </span>
           </div>
-          <div class="ac-points" id="acPointList"></div>
-          <div class="dense-row">
-            <label class="dense-label" for="acSequenceLoop">${t('ac.sequenceLoop')}</label>
-            <span class="dense-control"><input type="checkbox" class="switch" id="acSequenceLoop" ${c.sequenceLoop ? 'checked' : ''}></span>
+          <div data-modes="sequence">
+            <div class="dense-row">
+              <span class="dense-label">${t('ac.pickMode')}</span>
+              <span class="dense-control">
+                <span class="seg" id="acPickMode">
+                  <button type="button" class="seg-btn ${c.pickMulti ? '' : 'selected'}" data-val="single">${t('ac.pickOne')}</button>
+                  <button type="button" class="seg-btn ${c.pickMulti ? 'selected' : ''}" data-val="multi">${t('ac.pickMany')}</button>
+                </span>
+              </span>
+            </div>
+            <div class="ac-points" id="acPointList"></div>
+            <div class="ac-points-actions">
+              <button id="acClearPoints" class="gui-btn">${t('ac.clearPoints')}</button>
+            </div>
+            <div class="dense-row">
+              <label class="dense-label" for="acSequenceLoop">${t('ac.sequenceLoop')}</label>
+              <span class="dense-control"><input type="checkbox" class="switch" id="acSequenceLoop" ${c.sequenceLoop ? 'checked' : ''}></span>
+            </div>
+            <div class="dense-row">
+              <label class="dense-label" for="acSequenceRandom">${t('ac.sequenceRandom')}</label>
+              <span class="dense-control"><input type="checkbox" class="switch" id="acSequenceRandom" ${c.sequenceRandom ? 'checked' : ''}></span>
+            </div>
+            <div class="dense-row">
+              <span class="dense-label">${t('ac.clicksPerPoint')}</span>
+              <span class="dense-control"><input type="number" id="acClicksPerPoint" class="prop-input num" min="1" value="${c.clicksPerPoint}"></span>
+            </div>
           </div>
-          <div class="dense-row">
-            <label class="dense-label" for="acSequenceRandom">${t('ac.sequenceRandom')}</label>
-            <span class="dense-control"><input type="checkbox" class="switch" id="acSequenceRandom" ${c.sequenceRandom ? 'checked' : ''}></span>
-          </div>
-          <div class="dense-row">
-            <span class="dense-label">${t('ac.clicksPerPoint')}</span>
-            <span class="dense-control"><input type="number" id="acClicksPerPoint" class="prop-input num" min="1" value="${c.clicksPerPoint}"></span>
+          <div class="dense-row ac-markers-row" data-modes="fixed sequence">
+            <label class="dense-label" for="acShowMarkers">${t('ac.showMarkers')} <span class="help-icon" title="${t('ac.showMarkers.help')}">?</span></label>
+            <span class="dense-control"><input type="checkbox" class="switch" id="acShowMarkers"></span>
           </div>
         </div>
       </div>
